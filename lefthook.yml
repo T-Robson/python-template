@@ -1,0 +1,71 @@
+assert_lefthook_installed: true
+
+output:
+    - execution
+# remotes: In future use this to extend / add single lefthook config.
+pre-commit:
+    jobs:
+        - name: default rules # These rules are configured to only run on non production branches.
+          group:
+              jobs:
+                  - name: pyright typecheck
+                    run: uv run pyright
+                    glob: "*.py"
+                    skip:
+                        - ref: prod/*
+                  - name: Ruff Format
+                    run: uv run ruff format
+                    stage-fixed: true
+                    skip:
+                        - ref: prod/*
+                  - name: Ruff Lint
+                    run: uv run ruff check --fix
+                    stage-fixed: true
+                    skip:
+                        - ref: prod/*
+                  - name: nbstripout
+                    run: uv run nbstripout {staged_files}
+                    glob: "*.ipynb"
+                    stage-fixed: true
+                    skip:
+                        - ref: prod/*
+        - name: Production Rules
+          group:
+              jobs: # Here we could say have each use a different config file for when we're pushing to production.
+                  - name: pyright typecheck
+                    run: uv run pyright
+                    glob: "*.py"
+                    only:
+                        - ref: prod/*
+                  - name: Ruff Format
+                    run: uv run ruff format
+                    stage-fixed: true
+                    only:
+                        - ref: prod/*
+                  - name: Ruff Lint
+                    run: uv run ruff check --fix
+                    stage-fixed: true
+                    only:
+                        - ref: prod/*
+                  - name: nbstripout
+                    run: uv run nbstripout {staged_files}
+                    glob: "*.ipynb"
+                    stage-fixed: true
+                    only:
+                        - ref: prod/*
+                  - name: pytest
+                    run: uv run pytest --cov=./src  --cov-report xml:cov.xml
+                    stage-fixed: true
+                    only:
+                        - ref: prod/*
+
+pre-push:
+    jobs:
+        - name: Slower tests
+          group:
+              jobs:
+                  - name: pytest
+                    run: uv run pytest --cov=./src --cov-report xml:cov.xml
+                    stage-fixed: true
+                    skip:
+                        - ref: prod/*
